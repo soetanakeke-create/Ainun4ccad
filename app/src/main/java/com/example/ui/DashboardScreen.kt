@@ -50,11 +50,13 @@ import com.example.model.Invoice
 import com.example.model.InvoiceStatus
 import com.example.model.MikrotikRouter
 import com.example.model.OperatorProfile
+import com.example.model.PaymentRecord
 import com.example.model.RouterLiveTelemetry
 import com.example.ui.components.CircularGauge
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.KpiCard
 import com.example.ui.components.MonoTag
+import com.example.ui.components.MonthlyRevenueChartCard
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.AmberWarning
@@ -69,6 +71,7 @@ fun DashboardScreen(
     routersState: UiState<List<MikrotikRouter>>,
     customersState: UiState<List<Customer>>,
     invoicesState: UiState<List<Invoice>>,
+    paymentsState: UiState<List<PaymentRecord>>,
     selectedRouterId: String?,
     telemetry: RouterLiveTelemetry?,
     isPollingRouter: Boolean,
@@ -83,6 +86,7 @@ fun DashboardScreen(
     val routers = (routersState as? UiState.Success)?.data.orEmpty()
     val customers = (customersState as? UiState.Success)?.data.orEmpty()
     val invoices = (invoicesState as? UiState.Success)?.data.orEmpty()
+    val payments = (paymentsState as? UiState.Success)?.data.orEmpty()
 
     val paidInvoices = invoices.filter { it.resolvedStatus() == InvoiceStatus.PAID }
     val pendingInvoices = invoices.filter { it.resolvedStatus() != InvoiceStatus.PAID }
@@ -234,6 +238,14 @@ fun DashboardScreen(
                         )
                     }
                 }
+            }
+
+            // Monthly Revenue & Trend Chart
+            item {
+                MonthlyRevenueChartCard(
+                    invoices = invoices,
+                    payments = payments
+                )
             }
 
             // Collection Progress Canvas Bar

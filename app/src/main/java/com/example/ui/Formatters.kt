@@ -22,6 +22,26 @@ private val periodKeyFormatter = SimpleDateFormat("yyyy-MM", Locale.US)
 fun formatRupiah(amount: Long): String =
     rupiahFormatter.format(amount).replace("Rp", "Rp ")
 
+fun formatCompactRupiah(amount: Long): String {
+    val abs = kotlin.math.abs(amount)
+    val prefix = if (amount < 0L) "-Rp " else "Rp "
+    return when {
+        abs >= 1_000_000_000L -> {
+            val v = abs / 1_000_000_000.0
+            prefix + if (v % 1.0 == 0.0) "${v.toInt()}M" else String.format(indonesianLocale, "%.1fM", v)
+        }
+        abs >= 1_000_000L -> {
+            val v = abs / 1_000_000.0
+            prefix + if (v % 1.0 == 0.0) "${v.toInt()}jt" else String.format(indonesianLocale, "%.1fjt", v)
+        }
+        abs >= 1_000L -> {
+            val v = abs / 1_000L
+            "${prefix}${v}rb"
+        }
+        else -> "${prefix}$abs"
+    }
+}
+
 fun formatBytes(bytes: Long): String {
     if (bytes <= 0L) return "0 B"
     val kb = 1024.0

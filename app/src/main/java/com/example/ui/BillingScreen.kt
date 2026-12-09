@@ -65,6 +65,9 @@ import com.example.model.PaymentMethod
 import com.example.model.PaymentRecord
 import com.example.ui.components.EmptyStatePanel
 import com.example.ui.components.MonoTag
+import com.example.ui.components.MonthlyBreakdownCard
+import com.example.ui.components.MonthlyRevenueChartCard
+import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.AmberWarning
 import com.example.ui.theme.CoralAlert
@@ -323,6 +326,22 @@ fun BillingScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    item {
+                        MonthlyRevenueChartCard(
+                            invoices = invoices,
+                            payments = payments,
+                            title = "Grafik Pendapatan Bulanan"
+                        )
+                    }
+                    item {
+                        MonthlyBreakdownCard(
+                            invoices = invoices,
+                            payments = payments
+                        )
+                    }
+                    item {
+                        SectionHeader(title = "Riwayat Transaksi")
+                    }
                     if (sortedPayments.isEmpty()) {
                         item {
                             EmptyStatePanel(

@@ -263,6 +263,7 @@ fun MikroBillApp(
                             routersState = routersState,
                             customersState = customersState,
                             invoicesState = invoicesState,
+                            paymentsState = paymentsState,
                             selectedRouterId = selectedRouterId,
                             telemetry = telemetry,
                             isPollingRouter = isPollingRouter,
