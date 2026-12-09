@@ -1,0 +1,267 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidServerTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Helpers ---
+    function isValidOperatorProfile(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 80 &&
+             (!('paymentBankInfo' in data) || (data.paymentBankInfo is string && data.paymentBankInfo.size() <= 200)) &&
+             (!('qrisNote' in data) || (data.qrisNote is string && data.qrisNote.size() <= 200)) &&
+             (!('whatsappTemplate' in data) || (data.whatsappTemplate is string && data.whatsappTemplate.size() <= 400));
+    }
+
+    function isValidMikrotikRouter(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.host is string && data.host.size() >= 1 && data.host.size() <= 120 &&
+             data.port is int && data.port >= 1 && data.port <= 65535 &&
+             (!('protocol' in data) || data.protocol in ['API', 'REST']) &&
+             data.username is string && data.username.size() >= 1 && data.username.size() <= 60 &&
+             data.password is string && data.password.size() <= 100 &&
+             data.useHttps is bool &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 200));
+    }
+
+    function isValidInternetPlan(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.speedLabel is string && data.speedLabel.size() >= 1 && data.speedLabel.size() <= 40 &&
+             data.mikrotikProfile is string && data.mikrotikProfile.size() >= 1 && data.mikrotikProfile.size() <= 60 &&
+             data.monthlyPrice is int && data.monthlyPrice >= 0 && data.monthlyPrice <= 100000000;
+    }
+
+    function isValidCustomer(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.phone is string && data.phone.size() <= 30 &&
+             data.address is string && data.address.size() <= 160 &&
+             data.pppoeUsername is string && data.pppoeUsername.size() >= 1 && data.pppoeUsername.size() <= 60 &&
+             data.serviceType in ['PPPOE', 'HOTSPOT'] &&
+             data.routerId is string && data.routerId.size() <= 128 &&
+             data.routerName is string && data.routerName.size() <= 60 &&
+             data.planId is string && data.planId.size() <= 128 &&
+             data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 60 &&
+             data.monthlyPrice is int && data.monthlyPrice >= 0 && data.monthlyPrice <= 100000000 &&
+             data.dueDay is int && data.dueDay >= 1 && data.dueDay <= 28 &&
+             data.serviceStatus in ['ACTIVE', 'ISOLATED', 'SUSPENDED'];
+    }
+
+    function isValidInvoice(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 40 &&
+             data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             data.customerPhone is string && data.customerPhone.size() <= 30 &&
+             data.pppoeUsername is string && data.pppoeUsername.size() >= 1 && data.pppoeUsername.size() <= 60 &&
+             data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 60 &&
+             data.periodLabel is string && data.periodLabel.size() >= 1 && data.periodLabel.size() <= 30 &&
+             data.amount is int && data.amount >= 0 && data.amount <= 100000000 &&
+             data.dueDateLabel is string && data.dueDateLabel.size() >= 1 && data.dueDateLabel.size() <= 30 &&
+             data.status in ['UNPAID', 'PAID', 'OVERDUE'] &&
+             data.paymentMethod in ['', 'QRIS', 'TRANSFER', 'CASH'] &&
+             data.paymentReference is string && data.paymentReference.size() <= 80 &&
+             (!('paidAt' in data) || isValidServerTimestamp(data.paidAt));
+    }
+
+    function isValidPaymentRecord(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.invoiceId is string && data.invoiceId.size() >= 1 && data.invoiceId.size() <= 128 &&
+             data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 40 &&
+             data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             data.amount is int && data.amount > 0 && data.amount <= 100000000 &&
+             data.method in ['QRIS', 'TRANSFER', 'CASH'] &&
+             data.reference is string && data.reference.size() <= 80 &&
+             data.note is string && data.note.size() <= 160 &&
+             isValidServerTimestamp(data.paidAt);
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll(['userId', 'businessName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'businessName', 'paymentBankInfo', 'qrisNote', 'whatsappTemplate', 'createdAt', 'updatedAt']) &&
+                       isValidServerTimestamp(incoming().createdAt) &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       isValidOperatorProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidOperatorProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidServerTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'paymentBankInfo', 'qrisNote', 'whatsappTemplate', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // MikroTik Routers
+      match /routers/{routerId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(routerId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(routerId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'name', 'host', 'port', 'username', 'password', 'useHttps', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'host', 'port', 'protocol', 'username', 'password', 'useHttps', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidServerTimestamp(incoming().createdAt) &&
+                         isValidServerTimestamp(incoming().updatedAt) &&
+                         isValidMikrotikRouter(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(routerId) &&
+                         isValidMikrotikRouter(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidServerTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'host', 'port', 'protocol', 'username', 'password', 'useHttps', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(routerId);
+      }
+
+      // Internet Plans
+      match /plans/{planId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(planId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(planId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'name', 'speedLabel', 'mikrotikProfile', 'monthlyPrice', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'speedLabel', 'mikrotikProfile', 'monthlyPrice', 'createdAt', 'updatedAt']) &&
+                         isValidServerTimestamp(incoming().createdAt) &&
+                         isValidServerTimestamp(incoming().updatedAt) &&
+                         isValidInternetPlan(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(planId) &&
+                         isValidInternetPlan(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidServerTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'speedLabel', 'mikrotikProfile', 'monthlyPrice', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+
+      // Customers
+      match /customers/{customerId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(customerId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(customerId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'name', 'phone', 'address', 'pppoeUsername', 'serviceType', 'routerId', 'routerName', 'planId', 'planName', 'monthlyPrice', 'dueDay', 'serviceStatus', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'phone', 'address', 'pppoeUsername', 'serviceType', 'routerId', 'routerName', 'planId', 'planName', 'monthlyPrice', 'dueDay', 'serviceStatus', 'createdAt', 'updatedAt']) &&
+                         isValidServerTimestamp(incoming().createdAt) &&
+                         isValidServerTimestamp(incoming().updatedAt) &&
+                         isValidCustomer(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(customerId) &&
+                         isValidCustomer(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidServerTimestamp(incoming().updatedAt) &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['serviceStatus', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'address', 'pppoeUsername', 'serviceType', 'routerId', 'routerName', 'planId', 'planName', 'monthlyPrice', 'dueDay', 'serviceStatus', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(customerId);
+      }
+
+      // Invoices (Terminal state locked once PAID)
+      match /invoices/{invoiceId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(invoiceId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(invoiceId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'invoiceNumber', 'customerId', 'customerName', 'customerPhone', 'pppoeUsername', 'planName', 'periodLabel', 'amount', 'dueDateLabel', 'status', 'paymentMethod', 'paymentReference', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'invoiceNumber', 'customerId', 'customerName', 'customerPhone', 'pppoeUsername', 'planName', 'periodLabel', 'amount', 'dueDateLabel', 'status', 'paymentMethod', 'paymentReference', 'paidAt', 'createdAt', 'updatedAt']) &&
+                         isValidServerTimestamp(incoming().createdAt) &&
+                         isValidServerTimestamp(incoming().updatedAt) &&
+                         isValidInvoice(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(invoiceId) &&
+                         isValidInvoice(incoming()) &&
+                         existing().status != 'PAID' &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidServerTimestamp(incoming().updatedAt) &&
+                         (
+                           (
+                             incoming().status == 'PAID' &&
+                             incoming().paymentMethod in ['QRIS', 'TRANSFER', 'CASH'] &&
+                             ('paidAt' in incoming()) &&
+                             isValidServerTimestamp(incoming().paidAt) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentMethod', 'paymentReference', 'paidAt', 'updatedAt'])
+                           ) ||
+                           (
+                             incoming().status in ['UNPAID', 'OVERDUE'] &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'amount', 'dueDateLabel', 'planName', 'updatedAt'])
+                           )
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(invoiceId);
+      }
+
+      // Payments (Immutable ledger entries)
+      match /payments/{paymentId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(paymentId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(paymentId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll(['userId', 'invoiceId', 'invoiceNumber', 'customerId', 'customerName', 'amount', 'method', 'reference', 'note', 'paidAt', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'invoiceId', 'invoiceNumber', 'customerId', 'customerName', 'amount', 'method', 'reference', 'note', 'paidAt', 'createdAt']) &&
+                         isValidServerTimestamp(incoming().createdAt) &&
+                         isValidPaymentRecord(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(paymentId);
+      }
+    }
+  }
+}

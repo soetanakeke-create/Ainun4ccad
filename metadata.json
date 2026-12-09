@@ -1,0 +1,6 @@
+{
+  "name": "MikroBill",
+  "description": "Aplikasi monitoring router MikroTik dan sistem billing/pembayaran pelanggan ISP RT/RW Net.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

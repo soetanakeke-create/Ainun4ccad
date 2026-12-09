@@ -1,0 +1,145 @@
+{
+  "entities": {
+    "OperatorProfile": {
+      "title": "OperatorProfile",
+      "description": "ISP / RT-RW Net operator business profile and billing template configuration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the operator." },
+        "businessName": { "type": "string", "description": "Display name of the ISP or network business." },
+        "paymentBankInfo": { "type": "string", "description": "Bank account or e-wallet instructions for invoices." },
+        "qrisNote": { "type": "string", "description": "Optional QRIS merchant note shown on payment receipts." },
+        "whatsappTemplate": { "type": "string", "description": "Custom WhatsApp reminder prefix." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "businessName", "createdAt", "updatedAt"]
+    },
+    "MikrotikRouter": {
+      "title": "MikrotikRouter",
+      "description": "MikroTik RouterOS v7+ REST API connection configuration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "host": { "type": "string" },
+        "port": { "type": "integer" },
+        "protocol": { "type": "string", "enum": ["API", "REST"] },
+        "username": { "type": "string" },
+        "password": { "type": "string" },
+        "useHttps": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "host", "port", "username", "password", "useHttps", "createdAt", "updatedAt"]
+    },
+    "InternetPlan": {
+      "title": "InternetPlan",
+      "description": "Subscription bandwidth package mapped to a MikroTik PPPoE/Hotspot profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "speedLabel": { "type": "string" },
+        "mikrotikProfile": { "type": "string" },
+        "monthlyPrice": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "speedLabel", "mikrotikProfile", "monthlyPrice", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "ISP subscriber linked to a MikroTik PPPoE or Hotspot account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "pppoeUsername": { "type": "string" },
+        "serviceType": { "type": "string", "enum": ["PPPOE", "HOTSPOT"] },
+        "routerId": { "type": "string" },
+        "routerName": { "type": "string" },
+        "planId": { "type": "string" },
+        "planName": { "type": "string" },
+        "monthlyPrice": { "type": "integer" },
+        "dueDay": { "type": "integer" },
+        "serviceStatus": { "type": "string", "enum": ["ACTIVE", "ISOLATED", "SUSPENDED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "phone", "address", "pppoeUsername", "serviceType", "routerId", "routerName", "planId", "planName", "monthlyPrice", "dueDay", "serviceStatus", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Monthly customer billing invoice and payment settlement state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "pppoeUsername": { "type": "string" },
+        "planName": { "type": "string" },
+        "periodLabel": { "type": "string" },
+        "amount": { "type": "integer" },
+        "dueDateLabel": { "type": "string" },
+        "status": { "type": "string", "enum": ["UNPAID", "PAID", "OVERDUE"] },
+        "paymentMethod": { "type": "string", "enum": ["", "QRIS", "TRANSFER", "CASH"] },
+        "paymentReference": { "type": "string" },
+        "paidAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "invoiceNumber", "customerId", "customerName", "customerPhone", "pppoeUsername", "planName", "periodLabel", "amount", "dueDateLabel", "status", "paymentMethod", "paymentReference", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Immutable payment settlement ledger entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "invoiceId": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "amount": { "type": "integer" },
+        "method": { "type": "string", "enum": ["QRIS", "TRANSFER", "CASH"] },
+        "reference": { "type": "string" },
+        "note": { "type": "string" },
+        "paidAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "invoiceId", "invoiceNumber", "customerId", "customerName", "amount", "method", "reference", "note", "paidAt", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/OperatorProfile" },
+      "description": "Operator profile and billing instructions."
+    },
+    "/users/{userId}/routers/{routerId}": {
+      "schema": { "$ref": "#/entities/MikrotikRouter" },
+      "description": "MikroTik router connections owned by the operator."
+    },
+    "/users/{userId}/plans/{planId}": {
+      "schema": { "$ref": "#/entities/InternetPlan" },
+      "description": "Internet bandwidth plans owned by the operator."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customers managed by the operator."
+    },
+    "/users/{userId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Customer billing invoices owned by the operator."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Immutable payment records owned by the operator."
+    }
+  }
+}
